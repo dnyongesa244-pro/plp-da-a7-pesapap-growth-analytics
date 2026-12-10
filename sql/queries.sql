@@ -6,6 +6,20 @@ UNION ALL
 SELECT 'transactions', COUNT(*) FROM transactions;
 
 
+
+-- Question : How many transactions occur before the user's signup_date, and how much revenue do they represent?
+SELECT
+    COUNT(*) AS pre_signup_txns,
+    COUNT(DISTINCT t.user_id) AS affected_users,
+    COALESCE(SUM(t.amount), 0) AS pre_signup_revenue,
+    MIN(t.txn_date) AS earliest_txn_date,
+    MAX(u.signup_date) AS latest_signup_date
+FROM transactions t
+JOIN users u
+    ON t.user_id = u.user_id
+WHERE date(t.txn_date) < date(u.signup_date);
+
+
 -- Question a: Which ten individual transactions have the highest transaction amount?
 SELECT
    txn_id,
