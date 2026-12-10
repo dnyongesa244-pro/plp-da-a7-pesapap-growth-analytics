@@ -161,3 +161,48 @@ FROM users u
 LEFT JOIN transactions t ON u.user_id = t.user_id
 GROUP BY u.acquisition_channel
 ORDER BY total_revenue DESC;
+
+-- Question : How do experiment groups A and B compare in user count, conversions, conversion rate, and lift over group A?
+SELECT
+    "group" AS experiment_group,
+    COUNT(user_id) AS users_count,
+    SUM(converted) AS conversions,
+    ROUND(100.0 * AVG(converted), 2) AS conversion_rate_pct,
+    ROUND(
+        100.0 * (AVG(converted) - FIRST_VALUE(AVG(converted)) OVER (ORDER BY "group")),
+        2
+    ) AS lift_vs_a_pp
+FROM experiment
+GROUP BY "group"
+ORDER BY "group";
+
+
+-- Question : Calculate conversion rates for Group A (312/2800) and Group B (368/2750) and the relative lift of B over A.
+WITH counts AS (
+    SELECT 'A' AS experiment_group, 2800 AS users_count, 312 AS conversions
+    UNION ALL
+    SELECT 'B' AS experiment_group, 2750 AS users_count, 368 AS conversions
+)
+SELECT
+    experiment_group,
+    users_count,
+    conversions,
+    ROUND(100.0 * conversions / users_count, 2) AS conversion_rate_pct,
+    ROUND(
+        100.0 * ((1.0 * conversions / users_count) - FIRST_VALUE(1.0 * conversions / users_count) OVER (ORDER BY experiment_group))
+        / FIRST_VALUE(1.0 * conversions / users_count) OVER (ORDER BY experiment_group),
+        2
+    ) AS relative_lift_pct
+FROM counts
+ORDER BY experiment_group;
+
+
+
+-- Question : How do experiment groups A and B compare in converted vs. non-converted user counts?
+SELECT
+    "group" AS experiment_group,
+    SUM(CASE WHEN converted = 1 THEN 1 ELSE 0 END) AS converted_users,
+    SUM(CASE WHEN converted = 0 THEN 1 ELSE 0 END) AS non_converted_users
+FROM experiment
+GROUP BY "group"
+ORDER BY "group";
