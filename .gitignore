@@ -1,11 +1,8 @@
 .ipynb_checkpoints/
+*.db
 experiment.csv
 transactions.csv
 users.csv
-pesapap.db
 Untitled.ipynb
-
-
-
 
 
