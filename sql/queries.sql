@@ -206,3 +206,60 @@ SELECT
 FROM experiment
 GROUP BY "group"
 ORDER BY "group";
+
+
+-- Question : How many users are in each acquisition channel segment, and what is each segment's share of total transaction value?
+SELECT
+    u.acquisition_channel AS segment,
+    COUNT(DISTINCT u.user_id) AS users_count,
+    COALESCE(SUM(t.amount), 0) AS total_transaction_value,
+    ROUND(
+        100.0 * COALESCE(SUM(t.amount), 0)
+        / NULLIF(SUM(COALESCE(SUM(t.amount), 0)) OVER (), 0),
+        2
+    ) AS value_share_pct
+FROM users u
+LEFT JOIN transactions t
+    ON u.user_id = t.user_id
+GROUP BY u.acquisition_channel
+ORDER BY total_transaction_value DESC;
+
+
+-- Question : How many active users are retained in each signup cohort across months since signup?
+WITH cohorts AS (
+    SELECT
+        user_id,
+        strftime('%Y-%m', signup_date) AS cohort_month
+    FROM users
+),
+activity AS (
+    SELECT DISTINCT
+        t.user_id,
+        strftime('%Y-%m', t.txn_date) AS activity_month
+    FROM transactions t
+),
+cohort_activity AS (
+    SELECT
+        c.cohort_month,
+        a.activity_month,
+        (
+            (CAST(substr(a.activity_month, 1, 4) AS INTEGER) - CAST(substr(c.cohort_month, 1, 4) AS INTEGER)) * 12
+            + (CAST(substr(a.activity_month, 6, 2) AS INTEGER) - CAST(substr(c.cohort_month, 6, 2) AS INTEGER))
+        ) AS cohort_index,
+        COUNT(DISTINCT a.user_id) AS active_users
+    FROM cohorts c
+    JOIN activity a
+        ON c.user_id = a.user_id
+    WHERE a.activity_month >= c.cohort_month
+    GROUP BY
+        c.cohort_month,
+        a.activity_month,
+        cohort_index
+)
+SELECT
+    cohort_month,
+    activity_month,
+    cohort_index,
+    active_users
+FROM cohort_activity
+ORDER BY cohort_month, cohort_index;
